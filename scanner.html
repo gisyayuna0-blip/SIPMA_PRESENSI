@@ -152,7 +152,7 @@
           class="bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 text-white p-6"
         >
           <div class="flex flex-col items-center text-center">
-            <img src="logo.png" alt="Logo SMK Maestro" class="w-20 h-20 object-contain mb-2.5 drop-shadow-md" />
+            <img id="sidebar-logo" src="logo.png" alt="Logo SMK Maestro" class="w-20 h-20 object-contain mb-2.5 drop-shadow-md" />
             <h1 class="text-2xl font-extrabold tracking-tight leading-none">SIPMA</h1>
             <p class="text-[11px] text-emerald-100 font-medium leading-tight mt-1.5">
               Sistem Absensi & Kedisiplinan Taruna/i SMK MAESTRO
@@ -237,7 +237,7 @@
           <div class="flex justify-between items-center">
             <div>
               <div class="flex flex-col items-start">
-                <img src="logo.png" alt="Logo SMK Maestro" class="w-12 h-12 object-contain mb-1.5 drop-shadow-md" />
+                <img id="mobile-logo" src="logo.png" alt="Logo SMK Maestro" class="w-12 h-12 object-contain mb-1.5 drop-shadow-md" />
                 <h1 class="text-lg font-extrabold tracking-tight leading-none">
                   SIPMA
                 </h1>
@@ -280,6 +280,13 @@
             </p>
           </div>
           <div class="flex items-center gap-2.5">
+            <button
+              onclick="bukaModalKoneksi()"
+              class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center gap-2"
+            >
+              <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span id="sync-status-text">Koneksi</span>
+            </button>
             <button
               onclick="goto('scanner.html?mode=gerbang')"
               class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2"
@@ -373,8 +380,7 @@
                     onchange="renderDaftarSiswaKelas()"
                     class="w-full bg-white border border-brand-200 text-slate-800 text-sm font-semibold rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500"
                   >
-
-</select>
+                  </select>
                 </div>
 
                 <div
@@ -577,8 +583,7 @@
               onchange="updateSaranSiswaIzin()"
               class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"
             >
-
-</select>
+            </select>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1"
@@ -668,7 +673,6 @@
         </div>
       </div>
     </div>
-
 
     <!-- MODAL KONEKSI SPREADSHEET & ADMIN -->
     <div
@@ -796,14 +800,11 @@
       // ===================================================================
       // KONFIGURASI — isi 2 baris URL ini (cari "const API_URL" di tiap file)
       // ===================================================================
-      // Alamat Web App Apps Script SIPMA (Deploy > Web app > salin URL ...​/exec).
-      // Dikosongkan = MODE LOKAL (data hanya tersimpan di browser perangkat ini).
       const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwdRJdS22RuKshgDDDt5Ljtgopl5BdvuDpjJ9IZdKaLjcYNm0upXwDJm61i_4BppVy7/exec";
       function getApiUrl() {
         return (localStorage.getItem("sipma_api_url_v1") || DEFAULT_API_URL || "").trim();
       }
       const API_URL = getApiUrl();
-      // Alamat Aplikasi Admin Data Siswa (dipakai tombol "Buka Aplikasi Admin").
       const ADMIN_URL = "https://fajzl.github.io/AppAbsensi_Guru/";
       const CONFIG = {
         SPREADSHEET_ID: "1kubHG4FDHMA80ffo6qg9cOkMbRL1ifpifg6i0eMunPg",
@@ -837,7 +838,6 @@
       let lastScannedCode = "";
       let lastScanTime = 0;
 
-
       function bukaModalKoneksi() {
         const inp = document.getElementById("input-api-url-setting");
         if (inp) inp.value = getApiUrl();
@@ -857,10 +857,31 @@
         location.reload();
       }
 
-      // ---------- Utilitas ----------
+      // ---------- Utilitas Navigasi Otomatis (Aman di Root maupun Subfolder /pages/) ----------
+      const IS_SUBFOLDER = window.location.pathname.includes("/pages/");
+      const ROOT_PREFIX = IS_SUBFOLDER ? "../" : "";
+
+      if (IS_SUBFOLDER) {
+        const sLogo = document.getElementById("sidebar-logo");
+        const mLogo = document.getElementById("mobile-logo");
+        if (sLogo) sLogo.src = "../logo.png";
+        if (mLogo) mLogo.src = "../logo.png";
+      }
+
       function goto(url) {
+        if (url === "index.html" || url.startsWith("index.html?")) {
+          window.location.href = ROOT_PREFIX + url;
+          return;
+        }
+        const menuLain = ["jadwal.html", "sanksi.html", "scanner.html", "rekap.html"];
+        const namaFile = url.split("?")[0];
+        if (menuLain.includes(namaFile)) {
+          window.location.href = (IS_SUBFOLDER ? "" : "") + url;
+          return;
+        }
         window.location.href = url;
       }
+
       function tanggalHariIni() {
         const d = new Date();
         const p = (n) => String(n).padStart(2, "0");
@@ -911,7 +932,6 @@
 
       // ---------- Penyimpanan lokal (cache / mode lokal) ----------
       function muatDariCache() {
-        // Bersihkan sisa data dummy lama jika ada
         localStorage.removeItem("edisiplin_master_v1");
         masterSiswa = (bacaJSON(KEY_SISWA, null) || {}).data || [];
         logAbsensi = bacaJSON(keyLogServer(tanggalHariIni()), {});
@@ -947,7 +967,6 @@
           }).toString();
           res = await fetch(`${urlAktif}?${qs}`, { redirect: "follow" });
         } else {
-          // text/plain supaya tidak memicu preflight CORS di Apps Script
           res = await fetch(urlAktif, {
             method: "POST",
             redirect: "follow",
@@ -968,7 +987,6 @@
         return json;
       }
 
-      // Antrean kirim: perubahan tetap aman walau sinyal putus, dikirim ulang otomatis
       function ambilOutbox() {
         return bacaJSON(KEY_OUTBOX, []);
       }
@@ -1004,7 +1022,7 @@
               if (e.dariServer) {
                 tampilkanToast("error", "Gagal Sinkron", e.message);
               } else {
-                break; // jaringan bermasalah, coba lagi nanti
+                break;
               }
             }
             o = ambilOutbox();
@@ -1017,9 +1035,7 @@
         }
       }
 
-
-      // ---------- Pembacaan Langsung Google Sheets (Tanpa Web App URL sekalipun!) ----------
-      // Membaca langsung dari Google Spreadsheet ID agar data siswa/log/jadwal dari Aplikasi Admin langsung tampil
+      // ---------- Pembacaan Langsung Google Sheets ----------
       function parseGvizJson(text) {
         const start = text.indexOf("{");
         const end = text.lastIndexOf("}");
@@ -1045,7 +1061,6 @@
         return { cols, rows };
       }
 
-      // Coba tebak nama sheet siswa yang biasa dipakai Aplikasi Admin (Siswa, Data_Siswa, DataSiswa, MasterSiswa, atau sheet pertama)
       async function muatLangsungDariSpreadsheet() {
         const kandidatSheetSiswa = ["Siswa", "Data_Siswa", "DataSiswa", "Master_Siswa", "Taruna", "Sheet1", ""];
         let berhasilSiswa = false;
@@ -1055,12 +1070,10 @@
             const { cols, rows } = await bacaSheetGviz(namaSheet);
             if (!rows || rows.length === 0) continue;
 
-            // Cari indeks kolom NIS, Nama, Kelas secara fleksibel (case-insensitive)
             let idxNis = cols.findIndex((c) => /^(nis|nisn|id|kode|no_induk)$/i.test(c));
             let idxNama = cols.findIndex((c) => /^(nama|nama_siswa|nama_lengkap|siswa|taruna)$/i.test(c));
             let idxKelas = cols.findIndex((c) => /^(kelas|rombel|tingkat|jurusan)$/i.test(c));
 
-            // Jika header kosong/tidak terbaca di label, cek baris pertama apakah header
             let startRow = 0;
             if (idxNis === -1 || idxNama === -1) {
               const r0 = rows[0].map((v) => String(v).trim());
@@ -1070,7 +1083,6 @@
               if (idxNis !== -1 && idxNama !== -1) startRow = 1;
             }
 
-            // Fallback urutan kolom standar: [0]=NIS, [1]=Nama, [2]=Kelas
             if (idxNis === -1 && idxNama === -1 && rows[0].length >= 3) {
               idxNis = 0;
               idxNama = 1;
@@ -1095,12 +1107,9 @@
                 break;
               }
             }
-          } catch (e) {
-            // Lanjut coba nama sheet berikutnya
-          }
+          } catch (e) {}
         }
 
-        // Baca juga sheet Absensi / Log jika sudah ada di Spreadsheet
         const kandidatSheetAbsen = ["Absensi", "Log_Absensi", "Kehadiran", "Rekap"];
         const tglHariIni = tanggalHariIni();
         for (const namaSheet of kandidatSheetAbsen) {
@@ -1112,7 +1121,6 @@
             for (let i = 0; i < rows.length; i++) {
               const r = rows[i].map((v) => String(v).trim());
               if (!r[0] || /^(tanggal|date)$/i.test(r[0])) continue;
-              // Normalisasi tanggal yyyy-mm-dd atau dd/mm/yyyy
               let rowTgl = r[0];
               if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(rowTgl)) {
                 const [d, m, y] = rowTgl.split("/");
@@ -1167,12 +1175,9 @@
             simpanData();
             tampilStatusSync();
             return true;
-          } catch (e) {
-            // Jika Web App gagal, fallback baca langsung via Google Sheets
-          }
+          } catch (e) {}
         }
 
-        // Mode Baca Langsung dari Spreadsheet ID (tanpa perlu URL Web App untuk membaca data siswa)
         try {
           const okGviz = await muatLangsungDariSpreadsheet();
           statusBacaLangsung = okGviz;
@@ -1192,25 +1197,25 @@
         const n = ambilOutbox().length;
         let teks, warna;
         if (state === "muat") {
-          teks = "Menarik data Spreadsheet...";
+          teks = "Menarik data...";
           warna = "bg-sky-500";
         } else if (MODE_SERVER) {
           if (sedangKirim && n > 0) {
-            teks = `Mengirim ${n} data...`;
+            teks = `Mengirim ${n}...`;
             warna = "bg-sky-500";
           } else if (n > 0 || state === "gagal") {
-            teks = n > 0 ? `Offline • ${n} antrean` : "Gagal sambung Web App";
+            teks = n > 0 ? `Offline (${n})` : "Gagal Web App";
             warna = "bg-amber-500";
           } else {
-            teks = "Terhubung (Baca & Tulis)";
+            teks = "Terhubung";
             warna = "bg-emerald-500";
           }
         } else {
           if (statusBacaLangsung || masterSiswa.length > 0) {
-            teks = `Terhubung Sheet (${masterSiswa.length} siswa)`;
+            teks = `Sheet (${masterSiswa.length} siswa)`;
             warna = "bg-emerald-500";
           } else {
-            teks = "Pastikan Sheet Publik / Set Web App";
+            teks = "Set Web App";
             warna = "bg-amber-500";
           }
         }
@@ -1313,7 +1318,6 @@
         const jam = jamHHMM();
         aktivitasTerbaru.unshift({ judul, deskripsi, tipe, jam });
         if (aktivitasTerbaru.length > 20) aktivitasTerbaru.pop();
-        // ikut terkirim ke sheet Riwayat bersama aksi berikutnya
         aktivitasBelumKirim = {
           judul,
           deskripsi,
@@ -1323,7 +1327,6 @@
       }
 
       // ---------- Mulai halaman ----------
-      // renderFn(fase) dipanggil dengan fase: "cache" | "server" | "poll"
       function mulaiHalaman(tab, renderFn) {
         muatDariCache();
         setMenuAktif(tab);
@@ -1438,7 +1441,7 @@
         toastTimeout = setTimeout(() => {
           container.classList.remove("opacity-100", "translate-y-0");
           container.classList.add("opacity-0", "-translate-y-4");
-        }, 3000);
+        }, 3500);
       }
 
       function inisialisasiKamera() {
@@ -1548,18 +1551,72 @@
         cekPreviewNisManual();
       }
 
-      function prosesScanQR(nis) {
-        const siswa = masterSiswa.find((s) => s.nis === nis);
+      // ---------- Ekstraktor & Pencocokan NIS Pintar untuk QR Code ----------
+      function ekstrakNisDariQR(rawText) {
+        let teks = String(rawText || "").trim();
+
+        // 1. Jika QR berisi JSON (misal: {"nis":"12345","nama":"..."})
+        if (teks.startsWith("{") && teks.endsWith("}")) {
+          try {
+            const obj = JSON.parse(teks);
+            const kandidat = obj.nis || obj.NIS || obj.nisn || obj.NISN || obj.id || obj.ID || obj.kode;
+            if (kandidat) teks = String(kandidat).trim();
+          } catch (e) {}
+        }
+
+        // 2. Jika QR berisi URL (misal: https://...?nis=12345 atau .../12345)
+        if (/^https?:\/\//i.test(teks)) {
+          try {
+            const u = new URL(teks);
+            const paramNis = u.searchParams.get("nis") || u.searchParams.get("nisn") || u.searchParams.get("id");
+            if (paramNis) {
+              teks = paramNis.trim();
+            } else {
+              const segmen = u.pathname.split("/").filter(Boolean);
+              if (segmen.length > 0) teks = segmen[segmen.length - 1].trim();
+            }
+          } catch (e) {}
+        }
+
+        // 3. Jika QR berisi pemisah | atau ; atau koma atau baris baru (misal: 12345|Nama|Kelas)
+        if (teks.includes("\n")) teks = teks.split("\n")[0].trim();
+        if (teks.includes("|")) teks = teks.split("|")[0].trim();
+        else if (teks.includes(";")) teks = teks.split(";")[0].trim();
+        else if (teks.includes(",")) teks = teks.split(",")[0].trim();
+
+        // 4. Jika QR berisi label teks (misal: "NIS: 12345" atau "NISN = 12345")
+        const matchLabel = teks.match(/(?:nis|nisn|id|kode)\s*[:=\-]\s*([a-zA-Z0-9._-]+)/i);
+        if (matchLabel) {
+          teks = matchLabel[1].trim();
+        }
+
+        return teks;
+      }
+
+      function prosesScanQR(rawInput) {
+        const nisExtracted = ekstrakNisDariQR(rawInput);
+        const nisNorm = nisExtracted.toLowerCase();
+        const nisTanpaNol = nisNorm.replace(/^0+/, "");
+
+        const siswa = masterSiswa.find((s) => {
+          const dbNis = String(s.nis || "").trim().toLowerCase();
+          return (
+            dbNis === nisNorm ||
+            (nisTanpaNol !== "" && dbNis.replace(/^0+/, "") === nisTanpaNol)
+          );
+        });
+
         if (!siswa) {
           tampilkanToast(
             "error",
             "Tidak Terdaftar",
-            `NIS "${nis}" tidak ditemukan di database.`,
+            `QR "${nisExtracted}" (Asli: "${String(rawInput).slice(0, 35)}") tidak cocok di database.`,
           );
           putarSuara("peringatan");
           return;
         }
 
+        const nis = String(siswa.nis).trim();
         const jamSekarang = jamHHMM();
 
         if (!logAbsensi[nis]) {
@@ -1922,7 +1979,6 @@
       aturModeScanner(
         new URLSearchParams(location.search).get("mode") === "osis" ? "osis" : "gerbang",
       );
-
     </script>
   </body>
 </html>
