@@ -1551,66 +1551,101 @@
         cekPreviewNisManual();
       }
 
-      // ---------- Ekstraktor & Pencocokan NIS Pintar untuk QR Code ----------
-      function ekstrakNisDariQR(rawText) {
+      // ---------- Ekstraktor & Pencocokan NIS / Nama / Baris QR Code ----------
+      function ekstrakKandidatDariQR(rawText) {
         let teks = String(rawText || "").trim();
+        const kandidat = [];
 
-        // 1. Jika QR berisi JSON (misal: {"nis":"12345","nama":"..."})
+        // 1. Jika QR berisi JSON
         if (teks.startsWith("{") && teks.endsWith("}")) {
           try {
             const obj = JSON.parse(teks);
-            const kandidat = obj.nis || obj.NIS || obj.nisn || obj.NISN || obj.id || obj.ID || obj.kode;
-            if (kandidat) teks = String(kandidat).trim();
+            const jNis = obj.nis || obj.NIS || obj.nisn || obj.NISN || obj.id || obj.ID || obj.kode;
+            const jNama = obj.nama || obj.NAMA || obj.nama_siswa || obj.siswa;
+            if (jNis) kandidat.push(String(jNis).trim());
+            if (jNama) kandidat.push(String(jNama).trim());
           } catch (e) {}
         }
 
-        // 2. Jika QR berisi URL (misal: https://...?nis=12345 atau .../12345)
+        // 2. Jika QR berisi URL
         if (/^https?:\/\//i.test(teks)) {
           try {
             const u = new URL(teks);
-            const paramNis = u.searchParams.get("nis") || u.searchParams.get("nisn") || u.searchParams.get("id");
+            const paramNis = u.searchParams.get("nis") || u.searchParams.get("nisn") || u.searchParams.get("id") || u.searchParams.get("nama");
             if (paramNis) {
-              teks = paramNis.trim();
+              kandidat.push(paramNis.trim());
             } else {
               const segmen = u.pathname.split("/").filter(Boolean);
-              if (segmen.length > 0) teks = segmen[segmen.length - 1].trim();
+              if (segmen.length > 0) kandidat.push(segmen[segmen.length - 1].trim());
             }
           } catch (e) {}
         }
 
-        // 3. Jika QR berisi pemisah | atau ; atau koma atau baris baru (misal: 12345|Nama|Kelas)
-        if (teks.includes("\n")) teks = teks.split("\n")[0].trim();
-        if (teks.includes("|")) teks = teks.split("|")[0].trim();
-        else if (teks.includes(";")) teks = teks.split(";")[0].trim();
-        else if (teks.includes(",")) teks = teks.split(",")[0].trim();
+        // 3. Pecah per baris, lalu pecah lagi berdasarkan | ; , atau baris baru
+        const barisList = teks.split(/\r?\n/);
+        for (const baris of barisList) {
+          const b = baris.trim();
+          if (!b) continue;
+          kandidat.push(b);
 
-        // 4. Jika QR berisi label teks (misal: "NIS: 12345" atau "NISN = 12345")
-        const matchLabel = teks.match(/(?:nis|nisn|id|kode)\s*[:=\-]\s*([a-zA-Z0-9._-]+)/i);
-        if (matchLabel) {
-          teks = matchLabel[1].trim();
+          const parts = b.split(/[|;,]/).map((p) => p.trim()).filter(Boolean);
+          parts.forEach((p) => kandidat.push(p));
+
+          // Cari pola label seperti "NIS: 51234705" atau "Nama: M. YUDA PRADITA"
+          const matchLabel = b.match(/(?:nis|nisn|id|kode|nama)\s*[:=\-]\s*(.+)$/i);
+          if (matchLabel && matchLabel[1]) {
+            kandidat.push(matchLabel[1].trim());
+          }
+
+          // Cari deretan angka NIS (4-15 digit) di dalam baris
+          const matchAngka = b.match(/\b(\d{4,15})\b/);
+          if (matchAngka && matchAngka[1]) {
+            kandidat.push(matchAngka[1].trim());
+          }
         }
 
-        return teks;
+        return [...new Set(kandidat.filter(Boolean))];
       }
 
       function prosesScanQR(rawInput) {
-        const nisExtracted = ekstrakNisDariQR(rawInput);
-        const nisNorm = nisExtracted.toLowerCase();
-        const nisTanpaNol = nisNorm.replace(/^0+/, "");
+        const rawStr = String(rawInput || "").trim();
+        const kandidatList = ekstrakKandidatDariQR(rawStr);
 
-        const siswa = masterSiswa.find((s) => {
-          const dbNis = String(s.nis || "").trim().toLowerCase();
-          return (
-            dbNis === nisNorm ||
-            (nisTanpaNol !== "" && dbNis.replace(/^0+/, "") === nisTanpaNol)
-          );
-        });
+        let siswa = null;
+
+        // Coba cocokkan berdasarkan NIS terlebih dahulu (tepat atau tanpa angka 0 di depan)
+        for (const item of kandidatList) {
+          const norm = item.toLowerCase();
+          const tanpaNol = norm.replace(/^0+/, "");
+          siswa = masterSiswa.find((s) => {
+            const dbNis = String(s.nis || "").trim().toLowerCase();
+            return (
+              dbNis === norm ||
+              (tanpaNol !== "" && dbNis.replace(/^0+/, "") === tanpaNol)
+            );
+          });
+          if (siswa) break;
+        }
+
+        // Jika tidak cocok lewat NIS, coba cocokkan berdasarkan Nama Siswa di QR
+        if (!siswa) {
+          for (const item of kandidatList) {
+            const norm = item.toLowerCase();
+            if (norm.length >= 3) {
+              siswa = masterSiswa.find((s) => {
+                const dbNama = String(s.nama || "").trim().toLowerCase();
+                return dbNama === norm || norm.includes(dbNama);
+              });
+              if (siswa) break;
+            }
+          }
+        }
 
         if (!siswa) {
           tampilkanToast(
             "error",
             "Tidak Terdaftar",
-            `QR "${nisExtracted}" (Asli: "${String(rawInput).slice(0, 35)}") tidak cocok di database.`,
+            `QR terbaca "${rawStr.slice(0, 45)}" tidak cocok di database.`,
           );
           putarSuara("peringatan");
           return;
