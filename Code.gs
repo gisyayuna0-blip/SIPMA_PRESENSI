@@ -2,7 +2,7 @@
 // GOOGLE APPS SCRIPT BACKEND UNTUK SIPMA (TERHUBUNG KE 4 SHEET LOG & REKAP)
 // ============================================================================
 
-const SPREADSHEET_ID = "1kubHG4FDHMA80ffo6qg9cOkMbRL1ifpifg6i0eMunPg";
+const SPREADSHEET_ID = "1wR-5lA9fGQ3Mpswab86p8YwNtHsyEJPOYU7BRy6FQfU";
 
 function getSS() {
   return SpreadsheetApp.openById(SPREADSHEET_ID);
